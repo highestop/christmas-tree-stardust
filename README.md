@@ -2,7 +2,7 @@
 
 A 3D Christmas tree under a moving aurora, in your browser. Tap it and it bursts into gifts and stardust, gathers into a beating heart, then becomes a tree again, all to a music box playing "Silent Night".
 
-**[Open the tree](https://highestop.github.io/christmas-tree-stardust/)**
+**Open the tree: [GitHub Pages](https://highestop.github.io/christmas-tree-stardust/) · [Okou Site](https://christmas-tree-stardust.okou.app/)**
 
 ![A Christmas tree with a glowing star and a ring of presents, under a green and violet aurora](./docs/tree.jpg)
 
