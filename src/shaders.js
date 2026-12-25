@@ -171,6 +171,39 @@ export const glowVert = /* glsl */ `varying vec2 vUv; void main(){ vUv=uv; gl_Po
 export const glowFrag = /* glsl */ `
 varying vec2 vUv; uniform vec3 uColor; uniform float uPow;
 void main(){ float r=clamp(1.-length(vUv-.5)*2.,0.,1.); gl_FragColor=vec4(uColor*pow(r,uPow),1.); }`;
+// Night sky with aurora curtains: a bright lower hem, and rays that fade upward from green to violet.
+export const skyVert = /* glsl */ `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }`;
+export const skyFrag = /* glsl */ `
+varying vec2 vUv; uniform float uTime, uAspect, uAurora; uniform vec2 uShift;
+float hash(float n){ return fract(sin(n*127.1)*43758.5453); }
+float noise(float x){ float i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(hash(i), hash(i+1.), f); }
+vec3 curtain(vec2 p, float id, float base, float amp, float freq, float reach){
+  float t = uTime, x = p.x;
+  float hem = base + amp*sin(x*freq + id*2.1 + t*.11) + amp*.45*sin(x*freq*2.3 - id*1.7 - t*.17) + .012*sin(x*11. + t*.5 + id);
+  float d = p.y - hem;
+  // Rays: slow broad folds times fine streaks, both sliding along the curtain.
+  float folds = noise(x*3.2 + id*17. + t*.12);
+  float rays = .35*noise(x*26. + id*31. - t*.35) + .65*noise(x*70. + id*53. + t*.5);
+  float ray = smoothstep(.3, .85, rays);
+  float len = reach*(.12 + .75*folds*folds + 1.5*ray*folds);
+  float up = max(d, 0.);
+  float body = exp(-up/len*2.2)*smoothstep(-.016, .006, d);
+  float line = exp(-abs(d)*130.) + .16*exp(-abs(d)*34.);
+  float along = smoothstep(.2, .8, noise(x*1.9 + id*9. - t*.07))*.93 + .07;
+  vec3 col = mix(vec3(.02,.80,.42), vec3(.02,.24,.62), smoothstep(.05, .6, up/len));
+  col = mix(col, vec3(.17,.05,.66), smoothstep(.4, 1.2, up/len));
+  return (col*body*(.06 + 1.25*ray) + vec3(.03,.80,.45)*line*(.22 + .6*ray))*along;
+}
+void main(){
+  vec2 p = vec2((vUv.x-.5)*max(uAspect, .95), vUv.y - .05*smoothstep(1.1, .6, uAspect)) + uShift;
+  vec3 c = mix(vec3(.0012,.0018,.0045), vec3(.0016,.0045,.0105), smoothstep(0., .9, p.y));
+  vec3 a = curtain(p, 1., .70, .095, 3.6, .24);
+  a += curtain(p, 2., .78, .080, 4.6, .20)*.8;
+  a += curtain(p, 3., .58, .050, 3.0, .16)*.45;
+  a += vec3(.001,.009,.010)*exp(-pow((p.y-.74)*4., 2.));   // light spilled into the air
+  gl_FragColor = vec4(c + a*uAurora, 1.);
+}`;
+
 export const meteorFrag = /* glsl */ `
 varying vec2 vUv; uniform vec3 uColor; uniform float uA;
 void main(){

@@ -11,8 +11,8 @@ import { Player } from './music.js';
 const $ = (id) => document.getElementById(id);
 const zh = /^zh/i.test(navigator.language);
 const T = zh
-  ? { hint: '点一下，听见圣诞', canvas: '旋转的圣诞树，点击后散成礼物与星光，再聚成爱心', sound: '音乐', fail: '当前浏览器没有启用 WebGL，换一个浏览器或打开硬件加速后再试。', title: '圣诞快乐' }
-  : { hint: 'Tap to hear Christmas', canvas: 'A turning Christmas tree that bursts into gifts and gathers into a heart', sound: 'Music', fail: 'WebGL is not available. Try another browser or turn on hardware acceleration.', title: 'Merry Christmas' };
+  ? { hint: '点一下听音乐，滑动转动圣诞树', canvas: '旋转的圣诞树，点击后散成礼物与星光，再聚成爱心', sound: '音乐', fail: '当前浏览器没有启用 WebGL，换一个浏览器或打开硬件加速后再试。', title: '圣诞快乐' }
+  : { hint: 'Tap for music, swipe to turn the tree', canvas: 'A turning Christmas tree that bursts into gifts and gathers into a heart', sound: 'Music', fail: 'WebGL is not available. Try another browser or turn on hardware acceleration.', title: 'Merry Christmas' };
 document.documentElement.lang = zh ? 'zh-CN' : 'en';
 document.title = T.title;
 const canvas = $('c'), hint = $('hint'), sound = $('sound');
@@ -239,6 +239,13 @@ const core = new THREE.Mesh(new THREE.ConeGeometry(3.05, 9.2, 32).translate(0, 4
 scene.add(core);
 
 /* ---------- atmosphere ---------- */
+const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uAspect: { value: 1 }, uAurora: { value: 0 }, uShift: { value: new THREE.Vector2() } },
+  vertexShader: S.skyVert, fragmentShader: S.skyFrag, depthTest: false, depthWrite: false,
+}));
+sky.frustumCulled = false;
+sky.renderOrder = -10;
+scene.add(sky);
 const glow = (color, size, pow, y, z) => {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
     uniforms: { uColor: { value: lin(color) }, uPow: { value: pow } }, vertexShader: S.glowVert, fragmentShader: S.glowFrag,
@@ -299,7 +306,7 @@ function resize() {
   composer.setPixelRatio(ratio);
   composer.setSize(w, h);
   U.uScale.value = (h * ratio) / (2 * Math.tan((35 * Math.PI) / 360));
-  grade.uniforms.uAspect.value = camera.aspect;
+  grade.uniforms.uAspect.value = sky.material.uniforms.uAspect.value = camera.aspect;
 }
 addEventListener('resize', resize);
 
@@ -328,8 +335,10 @@ const pulse = (t) => (t < 0 ? 0 : (t / 0.09) * Math.exp(1 - t / 0.09));
 const beatAtTime = (t) => { if (t < 0) return 0; const x = t % BEAT; return pulse(x) + 0.55 * pulse(x - 0.27); };
 const smooth = (a, b, dt, k) => a + (b - a) * (1 - Math.exp(-dt * k));
 
+const LEVEL = 0.07, LOW = -0.05, HIGH = 0.95; // camera pitch, radians: resting, lowest, looking down
+let pitch = LEVEL, lift = 0;
 let vel = calm ? 0.06 : 0.22, spin = 0, nudge = 0, zoom = 1, px = 0, py = 0, cx = 0, cy = 0, dist = 26, grow = 0, kTree = 0, kHeart = 0;
-const haloCol = { tree: lin('#1b3a2c'), scatter: lin('#0f2a1c'), heart: lin('#2c100b') };
+const haloCol = { tree: lin('#0c1f22'), scatter: lin('#081a1c'), heart: lin('#2c100b') };
 
 function step(dt) {
   clock += dt;
@@ -360,7 +369,7 @@ function step(dt) {
   flash = smooth(flash, 0, dt, 5);
 
   // Rotation: idle spin plus whatever momentum a drag left behind
-  if (!drag) { spin = smooth(spin, 0, dt, 1.8); nudge = smooth(nudge, 0, dt, 1.5); }
+  if (!drag) { spin = smooth(spin, 0, dt, 1.8); nudge = smooth(nudge, 0, dt, 1.5); lift = smooth(lift, 0, dt, 3); tilt(lift * dt); }
   U.uRot.value += (vel * (state === 1 ? 1.5 : 1) + (drag ? 0 : spin)) * dt;
   U.uHeartRot.value = Math.sin(clock * 0.7) * 0.32 + nudge;
 
@@ -380,6 +389,12 @@ function step(dt) {
   floor.material.uniforms.uColor.value.set('#10255a').multiplyScalar(kTree * 0.55);
   bloom.strength = 0.3 + flash * 0.25 + kHeart * 0.08;
 
+  // Aurora stays in the sky while the tree turns; it only shifts a little with the camera
+  const su = sky.material.uniforms;
+  su.uTime.value += dt * (calm ? 0.25 : 1);
+  su.uAurora.value = smooth(su.uAurora.value, [1, 0.8, 0.5][state], dt, 1.2);
+  su.uShift.value.set(cx * 0.02, (LEVEL - pitch) * 0.12);
+
   // Meteor
   shot.t += dt;
   const m = shot.t / shot.dur;
@@ -393,7 +408,8 @@ function step(dt) {
   // Camera
   cx = smooth(cx, px, dt, 2.5); cy = smooth(cy, py, dt, 2.5);
   dist = smooth(dist, fit * zoom * [1, 0.93, 0.96][state] * (1 + flash * 0.05), dt, 2.4);
-  camera.position.set(cx * 1.6, 6.7 - cy * 1.3, dist);
+  const look = pitch + (LEVEL - pitch) * kHeart * 0.8 - cy * 0.045; // the heart reads best from the front
+  camera.position.set(cx * 1.6, 5 + Math.sin(look) * dist, Math.cos(look) * dist);
   camera.lookAt(0, 5.0, 0);
   halo.quaternion.copy(camera.quaternion);
   starGlow.quaternion.copy(camera.quaternion);
@@ -403,6 +419,7 @@ function step(dt) {
 let drag = null;
 const pointers = new Map();
 let pinch = 0;
+const tilt = (d) => { pitch = Math.min(HIGH, Math.max(LOW, pitch + d)); };
 const setZoom = (z) => { zoom = Math.min(1.5, Math.max(0.55, z)); };
 function wake() {
   hint.classList.remove('on');
@@ -416,7 +433,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.button) return;
   pointers.set(e.pointerId, e);
   canvas.setPointerCapture(e.pointerId);
-  if (pointers.size === 1) { drag = { x: e.clientX, t: e.timeStamp, moved: 0 }; spin = 0; canvas.classList.add('drag'); }
+  if (pointers.size === 1) { drag = { x: e.clientX, y: e.clientY, t: e.timeStamp, moved: 0 }; spin = lift = 0; canvas.classList.add('drag'); }
   else { pinch = 0; if (drag) drag.moved = 99; }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -428,16 +445,21 @@ canvas.addEventListener('pointermove', (e) => {
     if (pinch) setZoom((zoom * pinch) / d);
     pinch = d;
   } else if (drag) {
-    const dx = e.clientX - drag.x, dt = Math.max(1, e.timeStamp - drag.t) / 1000;
-    drag.x = e.clientX; drag.t = e.timeStamp; drag.moved += Math.abs(dx);
-    U.uRot.value += dx * 0.007;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y, k = 5.5 / Math.min(innerWidth, 900), dt = Math.max(1, e.timeStamp - drag.t) / 1000;
+    drag.x = e.clientX; drag.y = e.clientY; drag.t = e.timeStamp; drag.moved += Math.hypot(dx, dy);
+    if (drag.moved < 8) return; // still a tap
+    U.uRot.value += dx * k;
+    tilt(dy * k * 0.6);
+    hint.classList.remove('on');
     nudge = Math.max(-1.1, Math.min(1.1, nudge + dx * 0.005));
-    spin = Math.max(-7, Math.min(7, spin * 0.6 + ((dx * 0.007) / dt) * 0.4));
+    spin = Math.max(-7, Math.min(7, spin * 0.6 + ((dx * k) / dt) * 0.4));
+    lift = Math.max(-2, Math.min(2, lift * 0.6 + ((dy * k * 0.6) / dt) * 0.4));
   }
 });
 const release = (e) => {
   if (!pointers.delete(e.pointerId)) return;
   if (pointers.size) return;
+  if (drag && e.timeStamp - drag.t > 80) spin = lift = 0; // held still before letting go: no throw
   const tap = drag && drag.moved < 8 && e.type === 'pointerup';
   drag = null;
   canvas.classList.remove('drag');
@@ -453,6 +475,8 @@ addEventListener('keydown', (e) => {
   else if (e.key.toLowerCase() === 'm') sound.click();
   else if (e.key === 'ArrowLeft') spin = -2.5;
   else if (e.key === 'ArrowRight') spin = 2.5;
+  else if (e.key === 'ArrowUp') lift = -0.9;
+  else if (e.key === 'ArrowDown') lift = 0.9;
 });
 
 /* ---------- loop ---------- */
@@ -474,6 +498,6 @@ document.addEventListener('visibilitychange', () => player.hold(document.hidden)
 resize();
 setTimeout(() => { if (!player.rig) hint.classList.add('on'); }, 3000);
 if (DEBUG) {
-  window.dbg = { step: (s) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) step(1 / 60); composer.render(); }, go, advance, player, U, info: () => ({ state, p, moving, ratio }) };
+  window.dbg = { step: (s) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) step(1 / 60); composer.render(); }, go, advance, player, U, info: () => ({ state, p, moving, ratio, pitch, spin }) };
   if (location.hash === '#live') requestAnimationFrame(frame);
 } else requestAnimationFrame(frame);
