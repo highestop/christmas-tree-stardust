@@ -10,15 +10,17 @@ import { Player } from './music.js';
 
 const $ = (id) => document.getElementById(id);
 const zh = /^zh/i.test(navigator.language);
+const ISSUES_URL = 'https://github.com/highestop/christmas-tree-stardust/issues';
 const T = zh
-  ? { hint: '点一下听音乐，滑动转动圣诞树', canvas: '旋转的圣诞树，点击后散成礼物与星光，再聚成爱心', sound: '音乐', fail: '当前浏览器没有启用 WebGL，换一个浏览器或打开硬件加速后再试。', title: '圣诞快乐' }
-  : { hint: 'Tap for music, swipe to turn the tree', canvas: 'A turning Christmas tree that bursts into gifts and gathers into a heart', sound: 'Music', fail: 'WebGL is not available. Try another browser or turn on hardware acceleration.', title: 'Merry Christmas' };
+  ? { hint: '点一下听音乐，滑动转动圣诞树', canvas: '旋转的圣诞树，点击后散成礼物与星光，再聚成爱心', sound: '音乐', fail: '当前浏览器没有启用 WebGL，换一个浏览器或打开硬件加速后再试。', title: '圣诞快乐', note: `仅作为个人娱乐，不作为商业用途，<a href="${ISSUES_URL}" target="_blank" rel="noopener noreferrer">如有侵权请联系删除</a>` }
+  : { hint: 'Tap for music, swipe to turn the tree', canvas: 'A turning Christmas tree that bursts into gifts and gathers into a heart', sound: 'Music', fail: 'WebGL is not available. Try another browser or turn on hardware acceleration.', title: 'Merry Christmas', note: `For personal entertainment &amp; non-commercial use only · <a href="${ISSUES_URL}" target="_blank" rel="noopener noreferrer">Contact for removal</a>` };
 document.documentElement.lang = zh ? 'zh-CN' : 'en';
 document.title = T.title;
 const canvas = $('c'), hint = $('hint'), sound = $('sound');
 canvas.setAttribute('aria-label', T.canvas);
 sound.setAttribute('aria-label', T.sound);
 hint.textContent = T.hint;
+$('note').innerHTML = T.note;
 
 let renderer;
 try {
@@ -471,7 +473,7 @@ canvas.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(zoom * Mat
 sound.addEventListener('click', () => { hint.classList.remove('on'); setSound(!player.on); });
 addEventListener('keydown', (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-  if ((e.key === ' ' || e.key === 'Enter') && e.target !== sound) { e.preventDefault(); wake(); advance(); }
+  if ((e.key === ' ' || e.key === 'Enter') && e.target !== sound && !e.target.closest?.('a')) { e.preventDefault(); wake(); advance(); }
   else if (e.key.toLowerCase() === 'm') sound.click();
   else if (e.key === 'ArrowLeft') spin = -2.5;
   else if (e.key === 'ArrowRight') spin = 2.5;
