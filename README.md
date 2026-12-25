@@ -42,8 +42,10 @@ Then open `http://127.0.0.1:4173`. This needs Node.js and Python 3.
 
 Report a problem or share an idea in [Issues](https://github.com/highestop/christmas-tree-stardust/issues). Please leave out personal information. Pull requests are limited to collaborators.
 
+## Disclaimer
+
+This project is created strictly for personal entertainment and non-commercial use. The look was inspired by short videos of interactive Christmas trees; no footage or audio from them is used. If any content infringes on your rights, please open an [issue](https://github.com/highestop/christmas-tree-stardust/issues) for prompt removal.
+
 ## License
 
 The code uses the [MIT License](./LICENSE). It is built with [three.js](https://github.com/mrdoob/three.js), also under the MIT License. "Silent Night" (Franz Xaver Gruber, 1818) is in the public domain, and this arrangement is part of the project.
-
-The look was inspired by short videos of interactive Christmas trees. No footage or audio from them is used.
